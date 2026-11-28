@@ -24,9 +24,14 @@ const rewriter = () => ({
       if (!u) return n()
       const [path, qs] = u.split('?')
       const q = qs ? '?' + qs : ''
+      const clean = path.replace(/\/+$/, '') || '/'
       if (path === '/' || path === '/index.html') r.url = '/pages/index.html' + q
       else if (path.endsWith('.html') && !path.startsWith('/pages/')) r.url = '/pages' + path + q
-      else if (!path.includes('.') && !path.startsWith('/pages/') && !path.startsWith('/@')) r.url = '/pages' + path + '.html' + q
+      else if (!path.includes('.') && !path.startsWith('/pages/') && !path.startsWith('/@')) {
+        // /en/ and /en are a language's home: the file is pages/en/index.html, not pages/en.html.
+        const flat = resolve('src/pages', '.' + clean + '.html')
+        r.url = (existsSync(flat) ? '/pages' + clean + '.html' : '/pages' + clean + '/index.html') + q
+      }
       n()
     })
   },
