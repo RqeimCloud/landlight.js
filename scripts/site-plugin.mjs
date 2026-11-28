@@ -55,7 +55,7 @@ export const renderPages = () => {
   rmSync(PAGES, { recursive: true, force: true })
   for (const view of views) {
     const html = readFileSync(join(VIEWS, view), 'utf-8')
-    for (const locale of view === NOT_INDEXED ? [defaultLocale] : locales) {
+    for (const locale of locales) {
       const target = join(PAGES, pageIn(view, locale))
       mkdirSync(dirname(target), { recursive: true })
       writeFileSync(target, html)
@@ -164,7 +164,7 @@ const alternates = (page, pages) => {
 }
 
 const headFor = (page, html, pages) => {
-  if (page === NOT_INDEXED) return ICONS
+  if (page.endsWith(NOT_INDEXED)) return `${ICONS}\n  <meta name="robots" content="noindex">`
   const route = routeOf(page)
   const url = origin + route
   const locale = localeOf(page)
@@ -194,7 +194,7 @@ const robots = () =>
   `${['User-agent: *\nAllow: /', ...AI_CRAWLERS.map(bot => `User-agent: ${bot}\nAllow: /`), `Sitemap: ${origin}/sitemap.xml`].join('\n\n')}\n\n# AI-readable site summary: ${origin}/llms.txt\n`
 
 const sitemap = pages => {
-  const urls = pages.filter(page => page !== NOT_INDEXED).map(page => {
+  const urls = pages.filter(page => !page.endsWith(NOT_INDEXED)).map(page => {
     const links = alternates(page, pages).map(([lang, href]) => `\n    <xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('')
     return `  <url>\n    <loc>${origin}${routeOf(page)}</loc>${links}\n  </url>`
   })
@@ -277,7 +277,7 @@ export const inlineStyles = () => {
 
 // What agents read, written once the pages exist so it cannot disagree with them.
 export const writeAgentFiles = () => {
-  const pages = readdirSync(DIST, { recursive: true }).filter(f => f.endsWith('.html') && f !== NOT_INDEXED).sort()
+  const pages = readdirSync(DIST, { recursive: true }).filter(f => f.endsWith('.html') && !f.endsWith(NOT_INDEXED)).sort()
   const { name, description } = site.locales[defaultLocale]
   const read = page => readFileSync(join(DIST, page), 'utf-8')
   const contact = [site.email, site.phone].filter(Boolean).join(', ')
@@ -300,7 +300,7 @@ export const seo = pages => ({
       const page = relative(PAGES, ctx.filename)
       html = fill(html, localeOf(page))
       return html
-        .replace(/\{\{locale:([a-z-]+)\}\}/g, (tag, locale) => (locales.includes(locale) ? routeOf(page === NOT_INDEXED ? pageIn('index.html', locale) : pageIn(page, locale)) : tag))
+        .replace(/\{\{locale:([a-z-]+)\}\}/g, (tag, locale) => (locales.includes(locale) ? routeOf(pageIn(page, locale)) : tag))
         .replace('</head>', () => `  ${headFor(page, html, pages)}\n</head>`)
     },
   },

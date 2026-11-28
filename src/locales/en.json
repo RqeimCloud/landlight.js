@@ -1,5 +1,7 @@
 {
-  "brand": { "name": "Site name" },
+  "brand": {
+    "name": "Site name"
+  },
   "ui": {
     "skip": "Skip to content",
     "mainNav": "Main navigation",
@@ -12,7 +14,10 @@
     "privacy": "Privacy",
     "terms": "Terms"
   },
-  "language": { "other": "ar", "otherName": "العربية" },
+  "language": {
+    "other": "ar",
+    "otherName": "العربية"
+  },
   "index": {
     "title": "Site name — one line on what it offers and to whom",
     "description": "A short description of the site and its audience, at least 120 characters.",
@@ -44,20 +49,66 @@
     "phone": "+966 5X XXX XXXX"
   },
   "privacy": {
-    "title": "Privacy policy — Site name",
-    "description": "What this page collects, why, and how it is kept.",
+    "title": "Privacy policy",
+    "description": "What this site collects, how it is used, and the rights you have over it.",
     "heading": "Privacy policy",
-    "bodyOne": "List the data the page collects (form, analytics, cookies) and why.",
-    "bodyTwo": "State how long it is kept, who can see it, the visitor's right to have it deleted, and how to ask.",
-    "bodyThree": "This is placeholder copy for the skeleton; replace it with a real policy the owner reviews before publishing."
+    "updated": "Last updated: 28 November 2026",
+    "intro": "We respect the privacy of this site’s visitors, and this policy explains exactly what happens to data when you use it.",
+    "s1": {
+      "t": "What this site does",
+      "d": "It is an informational site about services. It creates no accounts, takes no online payments, and builds no personal profile of a visitor."
+    },
+    "s2": {
+      "t": "Data you send yourself",
+      "d": "The contact form opens your own email app or WhatsApp on your device; what you write never passes through, or is stored on, this site’s server. Do not send sensitive or medical information through it."
+    },
+    "s3": {
+      "t": "Cookies and local storage",
+      "d": "We use no tracking or advertising cookies. Your language and appearance preference is kept in your browser alone, and you can clear it in the browser settings at any time."
+    },
+    "s4": {
+      "t": "Server logs",
+      "d": "The hosting provider keeps technical logs (network address, browser type, requested pages and their time) for service security and fault diagnosis, for a period it sets."
+    },
+    "s5": {
+      "t": "Third-party services",
+      "d": "If a map, font or measurement tool from an external provider is used, it loads from that provider and is governed by its privacy policy; the page that uses it says so."
+    },
+    "s6": {
+      "t": "Your rights and contact",
+      "d": "You may ask to see, correct or delete any data held about you through the published contact channel. When this policy changes, the date above is updated."
+    }
   },
   "terms": {
-    "title": "Terms — Site name",
-    "description": "Terms of using the site and the services offered.",
-    "heading": "Terms",
-    "bodyOne": "Write the terms of using the site and services: what is allowed, what is not, and who is responsible for what.",
-    "bodyTwo": "State the commitments, intellectual property and limits of liability as the owner requires.",
-    "bodyThree": "This is placeholder copy for the skeleton; replace it with real terms the owner reviews before publishing."
+    "title": "Terms of use",
+    "description": "The terms of using the site, its content, external links and the limits of liability.",
+    "heading": "Terms of use",
+    "updated": "Last updated: 28 November 2026",
+    "intro": "By using this site you agree to the terms below. If you do not agree, please do not use it.",
+    "s1": {
+      "t": "Using the site",
+      "d": "The site is available to read about the services and to contact the owner. You are responsible for the accuracy of what you send and for using the site lawfully."
+    },
+    "s2": {
+      "t": "Information is not a binding offer",
+      "d": "The content is general information. Prices, availability and appointments are confirmed directly with the owner before any commitment, and no price or description on the site is a binding offer."
+    },
+    "s3": {
+      "t": "Intellectual property",
+      "d": "The text, images and marks on the site belong to their owners or are used with permission. They may not be copied, republished or used commercially without prior consent."
+    },
+    "s4": {
+      "t": "Acceptable use",
+      "d": "Unauthorised access, disrupting the service, heavy automated use, and content that breaks the law or the rights of others are not allowed."
+    },
+    "s5": {
+      "t": "External links",
+      "d": "The site may link to other sites that operate under their owners’ responsibility and terms; we are not responsible for their content or practices."
+    },
+    "s6": {
+      "t": "Liability and changes",
+      "d": "The site is provided as is, and liability is limited to what the law requires. We may change these terms and publish the update here; the applicable law is that of the owner’s place of business."
+    }
   },
   "notFound": {
     "title": "Page not found — Site name",
