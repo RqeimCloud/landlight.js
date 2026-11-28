@@ -38,6 +38,7 @@ const BANNED = ['react', 'react-dom', 'vue', 'svelte', '@angular/core', 'next', 
 const EXCEPTIONS = ['performance', 'accessibility', 'best-practices', 'seo', 'cdn', 'framework', 'js-text', 'image-format', 'image-size', 'image-loading', 'legal-pages']
 const ICONS = ['favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'og.png']
 
+const notIndexed = page => page.endsWith(NOT_INDEXED)
 const isFile = path => existsSync(path) && statSync(path).isFile()
 const siteFile = path => [path, `${path}.html`, join(path, 'index.html')].map(p => join(DIST, p)).find(isFile)
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i'))?.[1]
@@ -50,8 +51,8 @@ function checkPage(page, html, seen, fail) {
   if (!attr(tags(html, 'html')[0] ?? '', 'lang')) say('<html> has no lang')
   const htmlTag = tags(html, 'html')[0] ?? ''
   const locale = localeOf(page)
-  if (page !== NOT_INDEXED && attr(htmlTag, 'lang') !== locale) say(`<html lang> must be "${locale}", it is "${attr(htmlTag, 'lang')}"`)
-  if (page !== NOT_INDEXED && attr(htmlTag, 'dir') !== (RTL.includes(locale) ? 'rtl' : 'ltr')) say(`<html dir> is wrong for ${locale}`)
+  if (!notIndexed(page) && attr(htmlTag, 'lang') !== locale) say(`<html lang> must be "${locale}", it is "${attr(htmlTag, 'lang')}"`)
+  if (!notIndexed(page) && attr(htmlTag, 'dir') !== (RTL.includes(locale) ? 'rtl' : 'ltr')) say(`<html dir> is wrong for ${locale}`)
   if (html.includes('{{locale:')) say('language link names a locale that is not in site.config.json')
   if (/fonts\.(googleapis|gstatic)\.com/.test(html)) say('fonts are served from this project: see prompts/02-design.md', 'cdn')
   const htmlSize = gzipSync(html).length
@@ -87,7 +88,7 @@ function checkPage(page, html, seen, fail) {
       if (!siteFile(path)) say(`broken link: ${href}`)
       const first = path.split('/')[1]
       const target = locales.includes(first) ? first : locales[0]
-      if (page !== NOT_INDEXED && !extname(path) && !attr(a, 'hreflang') && target !== locale) say(`${locale} page links to the ${target} version: ${href}`)
+      if (!notIndexed(page) && !extname(path) && !attr(a, 'hreflang') && target !== locale) say(`${locale} page links to the ${target} version: ${href}`)
     }
   }
 
@@ -106,7 +107,7 @@ function checkPage(page, html, seen, fail) {
     else if (src.startsWith('/') && statSync(join(DIST, src)).size > 250 * 1024) say(`image over 250KB: ${src}`, 'image-size')
   }
 
-  if (page === NOT_INDEXED) return
+  if (notIndexed(page)) return
   const letters = main.replace(/<[^>]+>/g, ' ').match(/\p{L}/gu) ?? []
   if (letters.length < 30) say('<main> has almost no text in the HTML: write the content in the page, JavaScript must not create it', 'js-text')
   const arabic = letters.filter(l => /\p{Script=Arabic}/u.test(l)).length / (letters.length || 1)
@@ -130,7 +131,7 @@ function checkPage(page, html, seen, fail) {
 function checkFiles(pages, fail) {
   // Each language is generated from the same view, so the same words twice mean untranslated text.
   const words = page => readFileSync(join(DIST, page), 'utf-8').split('<main')[1]?.split('</main>')[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  for (const page of pages.filter(p => p !== NOT_INDEXED && localeOf(p) === locales[0])) {
+  for (const page of pages.filter(p => !notIndexed(p) && localeOf(p) === locales[0])) {
     for (const language of locales.slice(1)) {
       if (words(page) === words(pageIn(page, language))) fail(`${pageIn(page, language)} has the same text as ${page}: write every word as {{t:key}} in src/views/ with its text in src/locales/`)
     }
@@ -149,7 +150,7 @@ function checkFiles(pages, fail) {
     const [width, height] = pngSize(join(DIST, file))
     if (width !== w || height !== h) fail(`${file} must be ${w}x${h}, it is ${width}x${height}`)
   }
-  const routes = pages.filter(p => p !== NOT_INDEXED).map(p => `${LOCAL}${routeOf(p)}`).sort()
+  const routes = pages.filter(p => !notIndexed(p)).map(p => `${LOCAL}${routeOf(p)}`).sort()
   const locs = [...readFileSync(join(DIST, 'sitemap.xml'), 'utf-8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort()
   if (routes.join() !== locs.join()) fail(`sitemap.xml does not list exactly the public pages: ${locs.join(', ')}`)
 
