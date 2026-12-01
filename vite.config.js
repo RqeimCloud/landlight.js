@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite-plus'
 import tailwindcss from '@tailwindcss/vite'
 import htmlInclude from 'vite-plugin-html-include'
 import { inlineStyles, renderPages, seo, writeAgentFiles } from './scripts/site-plugin.mjs'
@@ -6,14 +6,16 @@ import { readdirSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync
 import { resolve, relative, dirname } from 'node:path'
 
 const walk = (dir, base = dir) =>
-  readdirSync(dir, { withFileTypes: true }).flatMap(d => {
+  readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = resolve(dir, d.name)
     return d.isDirectory() ? walk(p, base) : [relative(base, p)]
   })
 
 renderPages()
-const pages = walk(resolve('src/pages')).filter(f => f.endsWith('.html'))
-const input = Object.fromEntries(pages.map(f => [f.replace(/\.html$/, ''), resolve('src/pages', f)]))
+const pages = walk(resolve('src/pages')).filter((f) => f.endsWith('.html'))
+const input = Object.fromEntries(
+  pages.map((f) => [f.replace(/\.html$/, ''), resolve('src/pages', f)]),
+)
 
 const rewriter = () => ({
   name: 'rewriter',
@@ -30,7 +32,8 @@ const rewriter = () => ({
       else if (!path.includes('.') && !path.startsWith('/pages/') && !path.startsWith('/@')) {
         // /en/ and /en are a language's home: the file is pages/en/index.html, not pages/en.html.
         const flat = resolve('src/pages', '.' + clean + '.html')
-        r.url = (existsSync(flat) ? '/pages' + clean + '.html' : '/pages' + clean + '/index.html') + q
+        r.url =
+          (existsSync(flat) ? '/pages' + clean + '.html' : '/pages' + clean + '/index.html') + q
       }
       n()
     })
@@ -59,7 +62,7 @@ const flattener = () => ({
   closeBundle() {
     const src = resolve('dist/pages')
     if (!existsSync(src)) return
-    walk(src).forEach(f => {
+    walk(src).forEach((f) => {
       const abs = resolve(src, f)
       const dest = resolve('dist', f)
       mkdirSync(dirname(dest), { recursive: true })
@@ -76,6 +79,26 @@ export default defineConfig({
   base: '/',
   root: 'src',
   appType: 'mpa',
-  plugins: [tailwindcss(), htmlInclude({ root: process.cwd() }), views(), rewriter(), flattener(), seo(pages)],
-  build: { outDir: '../dist', emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, rollupOptions: { input } },
+  plugins: [
+    tailwindcss(),
+    htmlInclude({ root: process.cwd() }),
+    views(),
+    rewriter(),
+    flattener(),
+    seo(pages),
+  ],
+  build: {
+    outDir: '../dist',
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    modulePreload: false,
+    rollupOptions: { input },
+  },
+  lint: { ignorePatterns: ['dist/**', 'media/**', 'node_modules/**'] },
+  fmt: {
+    printWidth: 100,
+    semi: false,
+    singleQuote: true,
+    ignorePatterns: ['dist/**', 'media/**', 'bun.lock', '**/*.md', '**/*.html'],
+  },
 })
