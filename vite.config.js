@@ -1,7 +1,12 @@
 import { defineConfig } from 'vite-plus'
 import tailwindcss from '@tailwindcss/vite'
-import htmlInclude from 'vite-plugin-html-include'
-import { inlineStyles, renderPages, seo, writeAgentFiles } from './scripts/site-plugin.mjs'
+import {
+  inlineStyles,
+  renderPages,
+  seo,
+  includes,
+  writeAgentFiles,
+} from './scripts/site-plugin.mjs'
 import { readdirSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, relative, dirname } from 'node:path'
 
@@ -79,14 +84,7 @@ export default defineConfig({
   base: '/',
   root: 'src',
   appType: 'mpa',
-  plugins: [
-    tailwindcss(),
-    htmlInclude({ root: process.cwd() }),
-    views(),
-    rewriter(),
-    flattener(),
-    seo(pages),
-  ],
+  plugins: [tailwindcss(), includes(), views(), rewriter(), flattener(), seo(pages)],
   build: {
     outDir: '../dist',
     emptyOutDir: true,

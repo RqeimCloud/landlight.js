@@ -409,3 +409,68 @@ export const seo = (pages) => ({
       this.emitFile({ type: 'asset', fileName, source })
   },
 })
+
+// `<include src="src/components/x.html"></include>` is replaced by that file (paths from the project
+// root; no nesting, no slots). While developing, every tag also says where it is written, for Rqeim
+// Agent's live preview: data-insp-path="src/views/<view>:line:column" for the page's own tags (not
+// src/pages/, a copy never to edit), the component's own file for an included tag, and
+// data-insp-text="src/locales/<locale>.json:key" on an element whose text is {{t:key}}.
+const INCLUDE = /<include\s+src\s*=\s*["']([^"']+)["']\s*>\s*<\/include>/g
+const blankOut = (part) => part.replace(/[^\n]/g, ' ')
+const markSource = (html, file, locale) => {
+  // A copy of the same length in which comments and script/style bodies hold no tags or keys.
+  const scan = html
+    .replace(/<!--[\s\S]*?-->/g, blankOut)
+    .replace(
+      /(<(script|style|textarea)\b[^>]*>)([\s\S]*?)(?=<\/\2>)/gi,
+      (_, open, __, body) => open + blankOut(body),
+    )
+  const keys = new Map()
+  for (const found of scan.matchAll(TEXT)) {
+    // Text right inside an element: the last `>` before it closes that element's start tag.
+    const close = scan.lastIndexOf('>', found.index)
+    const open = scan.lastIndexOf('<', close)
+    if (close < 0 || scan.slice(close, found.index).includes('<') || scan[open + 1] === '/')
+      continue
+    keys.set(open, [...(keys.get(open) ?? []), found[1]])
+  }
+  const marks = []
+  for (const tag of scan.matchAll(/<([a-zA-Z][\w-]*)(?=[\s/>])/g)) {
+    if (tag[1].toLowerCase() === 'include') continue
+    const before = html.slice(0, tag.index).split('\n')
+    let mark = ` data-insp-path="${file}:${before.length}:${before.at(-1).length + 1}"`
+    const own = keys.get(tag.index)
+    if (own)
+      mark += ` data-insp-text="${own.map((key) => `src/locales/${locale}.json:${key}`).join(' ')}"`
+    marks.push([tag.index + tag[0].length, mark])
+  }
+  let out = html
+  for (const [at, mark] of marks.toReversed()) out = out.slice(0, at) + mark + out.slice(at)
+  return out
+}
+
+export const includes = () => {
+  let dev = false
+  return {
+    name: 'includes',
+    enforce: 'pre',
+    configResolved(config) {
+      dev = config.command === 'serve'
+    },
+    transformIndexHtml(html, ctx) {
+      const page = relative(PAGES, ctx.filename).split('\\').join('/')
+      const locale = localeOf(page)
+      const own = dev && !page.startsWith('..')
+      return (own ? markSource(html, `src/views/${basePage(page)}`, locale) : html).replace(
+        INCLUDE,
+        (_, src) => {
+          const file = resolve(src)
+          ctx.server?.watcher.add(file)
+          if (!existsSync(file)) throw new Error(`<include src="${src}">: no such file`)
+          const content = readFileSync(file, 'utf-8')
+          return own ? markSource(content, relative(resolve('.'), file), locale) : content
+        },
+      )
+    },
+  }
+}
