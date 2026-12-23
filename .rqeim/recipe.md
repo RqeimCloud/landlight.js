@@ -4,6 +4,9 @@ Rqeim gives this file to the agent working in a site made from this template. `A
 `.agent/` hold the full rules; this is the path a change takes. The site is static HTML: no
 server, database, controller or browser router. The contact page is the worked example.
 
+If the project has its own `.rqeim/recipe.md` and it differs from this text, follow that one: the
+project started from a ready application with its own shape.
+
 ## Find the place first
 
 1. Search the user's own words in `src/locales/<language>.json`: that gives the key.
