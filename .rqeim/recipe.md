@@ -9,16 +9,16 @@ server, database, controller or browser router. The contact page is the worked e
 1. Search the user's own words in `src/locales/<language>.json`: that gives the key.
 2. Search the key (`{{t:contact.heading}}`) in `src/views/` and `src/components/`: that is the
    place. A key used in several places, or a part in `src/components/`, changes every page.
-3. A site of one language may hold its words directly in the view.
+3. Words that no locale file has are written directly in the view: search `src/views/`.
 
 ## A small change: only its own file
 
 - **Words:** the key's value in every `src/locales/*.json`. The view does not change.
 - **One element's size, colour or spacing:** its classes in the view or component.
-- **The look of the whole site:** the tokens in `@theme` and the classes in `@layer components`,
-  both in `src/app.css`. Never the same fix repeated page by page.
-- **Name, address, email, phone or social links:** `site.config.json`, and any locale text that
-  repeats them (`contact.email`, `contact.phone`).
+- **The look of the whole site:** the tokens (`@theme` or `:root`) and the shared classes, both in
+  `src/app.css`. Never the same fix repeated page by page.
+- **Name, address, email, phone or social links:** `site.config.json`, then search the old value in
+  `src/`: locale texts and views may repeat it.
 
 ## A new page or section, in order
 
