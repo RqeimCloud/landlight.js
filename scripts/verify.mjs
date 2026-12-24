@@ -99,8 +99,11 @@ const ICONS = [
 
 const notIndexed = (page) => page.endsWith(NOT_INDEXED)
 const isFile = (path) => existsSync(path) && statSync(path).isFile()
-const siteFile = (path) =>
-  [path, `${path}.html`, join(path, 'index.html')].map((p) => join(DIST, p)).find(isFile)
+// Takes an address as links write it: Arabic names are percent-encoded there, not on disk.
+const siteFile = (address) => {
+  const path = decodeURIComponent(address)
+  return [path, `${path}.html`, join(path, 'index.html')].map((p) => join(DIST, p)).find(isFile)
+}
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i'))?.[1]
 const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) ?? []
 const meta = (html, key) =>
@@ -169,8 +172,15 @@ function checkPage(page, html, seen, fail) {
     ...tags(html, 'select'),
     ...tags(html, 'textarea'),
   ]
+  const wrappers = (html.match(/<label\b[\s\S]*?<\/label>/gi) ?? []).filter((label) =>
+    label.replace(/<[^>]+>/g, '').trim(),
+  )
   for (const field of fields)
-    if (!attr(field, 'aria-label') && !html.includes(`for="${attr(field, 'id')}"`))
+    if (
+      !attr(field, 'aria-label') &&
+      !html.includes(`for="${attr(field, 'id')}"`) &&
+      !wrappers.some((label) => label.includes(field))
+    )
       say(`field without a label: ${field.slice(0, 80)}`, 'accessibility')
   for (const frame of tags(html, 'iframe'))
     if (!attr(frame, 'title') || attr(frame, 'loading') !== 'lazy')
@@ -386,7 +396,7 @@ function placeholders(pages) {
 const serve = () =>
   new Promise((done) => {
     const server = createServer((req, res) => {
-      const file = siteFile(decodeURIComponent(new URL(req.url, LOCAL).pathname))
+      const file = siteFile(new URL(req.url, LOCAL).pathname)
       const shown = file ?? join(DIST, NOT_INDEXED)
       const type = MIME[extname(shown)] ?? 'application/octet-stream'
       const body = readFileSync(shown)
