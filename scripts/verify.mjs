@@ -580,7 +580,7 @@ let unreplaced = []
 
 if (!live) {
   try {
-    execFileSync('bunx', ['vite', 'build'], {
+    execFileSync('bun', ['run', 'build'], {
       stdio: 'inherit',
       env: { ...process.env, SITE_URL: LOCAL },
     })
