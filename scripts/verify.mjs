@@ -1,19 +1,10 @@
 // One check before publishing, run once. It never blocks publishing, and an agent skips it when the owner is in a hurry.
-//   bun run verify                       build, check every file, run Lighthouse locally
-//   bun run verify -- https://domain     check the published site over HTTP and with Lighthouse
-import { execFile, execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+//   bun run verify                       build and check every file, with no browser
+//   bun run verify -- https://domain     check the published site over HTTP and with isitagentready.com
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import {
   NOT_INDEXED,
@@ -26,27 +17,23 @@ import {
   site,
 } from './site-plugin.mjs'
 
-const exec = promisify(execFile)
 const DIST = resolve(import.meta.dirname, '../dist')
-// What Lighthouse saw, one image per page and form. Rewritten on every run, never committed or deployed.
-const SHOTS = resolve(import.meta.dirname, '../.verify')
 const PORT = 4173
 const LOCAL = `http://localhost:${PORT}`
-const LIGHTHOUSE = 'lighthouse@13.6.0'
-const CHROME_FLAGS = '--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage'
-// Lighthouse guides, it does not block: every category should reach GREEN, and a score under it
-// is listed for the agent to fix. When no fix holds, the site may still be published, named in the report.
-const GREEN = 0.9
-// What every site aims for: anything under it is printed as advice.
-const TARGET = { mobile: 0.99, desktop: 1 }
-const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo']
-const METRICS = {
-  LCP: 'largest-contentful-paint',
-  CLS: 'cumulative-layout-shift',
-  TBT: 'total-blocking-time',
-  FCP: 'first-contentful-paint',
-  SI: 'speed-index',
-}
+// Cloudflare's public check of what AI agents can use. It reads a public address only.
+const AGENT_SCAN = 'https://isitagentready.com/api/scan'
+// What this template gives every site. The scan's other checks need the owner's DNS, API or MCP.
+const AGENT_CHECKS = [
+  'robotsTxt',
+  'sitemap',
+  'linkHeaders',
+  'markdownNegotiation',
+  'robotsTxtAiRules',
+  'contentSignals',
+  'agentSkills',
+  'webMcp',
+  'ard',
+]
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css',
@@ -65,7 +52,7 @@ const MIME = {
 }
 const COMPRESSED = /^text\/|json|svg/
 const ARABIC_SCRIPT = ['ar', 'fa', 'ur']
-// Advice, not limits: a page past them can still score 100, Lighthouse decides.
+// Advice, not limits.
 const INITIAL_JS = 10 * 1024
 const TOTAL_JS = 120 * 1024
 const FIRST_FLIGHT = 14 * 1024
@@ -90,11 +77,8 @@ const BANNED = [
   '@hotwired/turbo',
 ]
 // What a site owner may ask for knowingly, listed in site.config.json "exceptions" with the reason and the cost.
-// 'performance' and 'best-practices' only guide now; they stay accepted so existing sites keep building.
 const EXCEPTIONS = [
-  'performance',
   'accessibility',
-  'best-practices',
   'seo',
   'cdn',
   'framework',
@@ -466,85 +450,37 @@ async function checkHttp(base, fail) {
     )
     if (canonical !== url) fail(`${url}: canonical is ${canonical}`)
   }
-  return urls
 }
 
-async function lighthouse(url, desktop) {
-  const args = [
-    LIGHTHOUSE,
-    url,
-    '--quiet',
-    '--output=json',
-    '--output-path=stdout',
-    `--only-categories=${CATEGORIES.join(',')}`,
-    `--chrome-flags=${CHROME_FLAGS}`,
-    ...(desktop ? ['--preset=desktop'] : []),
-  ]
-  return JSON.parse((await exec('bunx', args, { maxBuffer: 512 * 1024 * 1024 })).stdout)
-}
-
-// The full page as Lighthouse rendered it (412px wide on mobile, 1350px on desktop), so the
-// agent can look for clipped text, overflow or a broken layout without a browser of its own.
-function saveShot(url, form, lhr) {
-  const data =
-    lhr.audits['full-page-screenshot']?.details?.screenshot?.data ??
-    lhr.audits['final-screenshot']?.details?.data
-  const match = /^data:image\/(\w+);base64,(.+)$/.exec(data ?? '')
-  if (!match) return
-  const name = new URL(url).pathname.replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'home'
-  mkdirSync(SHOTS, { recursive: true })
-  writeFileSync(
-    join(SHOTS, `${name}-${form}.${match[1] === 'jpeg' ? 'jpg' : match[1]}`),
-    Buffer.from(match[2], 'base64'),
-  )
-}
-
-function report(url, form, lhr, fail) {
-  saveShot(url, form, lhr)
-  const scores = CATEGORIES.map((c) => [c, lhr.categories[c].score])
-  const metrics = Object.entries(METRICS).map(([name, id]) => [name, lhr.audits[id]])
-  console.log(
-    `${form.padEnd(7)} ${scores.map(([c, s]) => `${c}=${s === null ? '?' : Math.round(s * 100)}`).join(' ')} | ${metrics.map(([n, a]) => `${n}=${a.displayValue ?? '?'}`).join(' ')}  ${url}`,
-  )
-  const speed = lhr.categories.performance.score
-  if (speed !== null && speed >= GREEN && speed < TARGET[form])
-    warn(
-      `${form} ${url}: speed is ${Math.round(speed * 100)}, the aim is ${Math.round(TARGET[form] * 100)}: see the fix table in prompts/04-verify.md`,
-    )
-  if (lhr.runtimeError) return fail(`${form} ${url}: Lighthouse error: ${lhr.runtimeError.message}`)
-  const low = scores.filter(([, s]) => s === null || s < GREEN)
-  if (!low.length) return
-  for (const [c, s] of low)
-    under.push(
-      `${form} ${url}: ${c} is ${s === null ? 'unknown' : Math.round(s * 100)}, the aim is ${Math.round(GREEN * 100)}`,
-    )
-  const failing = CATEGORIES.flatMap((c) =>
-    lhr.categories[c].auditRefs.map((r) => [c, lhr.audits[r.id]]),
-  )
-    .filter(
-      ([c, a]) =>
-        a.score !== null &&
-        a.score < (c === 'performance' ? GREEN : 1) &&
-        a.scoreDisplayMode !== 'informative',
-    )
-    .map(([, a]) => a)
-  for (const audit of new Map(failing.map((a) => [a.id, a])).values())
+// Advice only: a service that is down or slow never fails the check.
+async function scanForAgents(url) {
+  try {
+    const response = await fetch(AGENT_SCAN, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(60_000),
+    })
+    if (!response.ok) throw new Error(`it answers ${response.status}`)
+    const { level, levelName, checks } = await response.json()
+    const results = Object.assign({}, ...Object.values(checks))
     console.log(
-      `    fix: ${audit.id} - ${audit.title}${audit.displayValue ? ` (${audit.displayValue})` : ''}`,
+      `agents: level ${level} (${levelName})  https://isitagentready.com/${new URL(url).host}`,
     )
+    for (const id of AGENT_CHECKS)
+      if (results[id]?.status !== 'pass')
+        warn(
+          `agents: ${id}: ${results[id]?.message ?? 'no result'}: see prompts/03-seo-and-agents.md`,
+        )
+  } catch (error) {
+    warn(`agents: isitagentready.com was skipped: ${error.message}`)
+  }
 }
 
 function finish(problems, extra = []) {
   const all = [...problems, ...extra]
   for (const note of [...new Set(advice)]) console.log(`advice: ${note}`)
   for (const note of allowed) console.log(`allowed by request: ${note}`)
-  for (const note of under) console.log(`under 90: ${note}`)
-  if (!all.length && under.length) {
-    console.log(
-      `\nVERIFY PASSED with ${under.length} Lighthouse score(s) under 90: fix what you can with prompts/04-verify.md, then publish and name the rest in your report.`,
-    )
-    process.exit(0)
-  }
   if (!all.length && allowed.length) {
     console.log(
       `\nVERIFY PASSED with ${allowed.length} result(s) the site owner asked for: put each one in your report.`,
@@ -565,7 +501,6 @@ function finish(problems, extra = []) {
 const problems = []
 const allowed = []
 const advice = []
-const under = []
 const exceptions = site.exceptions ?? {}
 const fail = (message, id) =>
   exceptions[id] ? allowed.push(`${message} [${id}: ${exceptions[id]}]`) : problems.push(message)
@@ -574,7 +509,6 @@ for (const id of Object.keys(exceptions))
   if (!EXCEPTIONS.includes(id))
     fail(`site.config.json: "${id}" cannot be excepted, only: ${EXCEPTIONS.join(', ')}`)
 const live = process.argv[2]?.replace(/\/$/, '')
-rmSync(SHOTS, { recursive: true, force: true })
 let server
 let unreplaced = []
 
@@ -599,20 +533,10 @@ if (!live) {
 }
 
 try {
-  const urls = await checkHttp(live ?? LOCAL, fail)
-  for (const url of urls) {
-    report(url, 'mobile', await lighthouse(url, false), fail)
-    report(url, 'desktop', await lighthouse(url, true), fail)
-  }
+  await checkHttp(live ?? LOCAL, fail)
+  if (live) await scanForAgents(live)
 } catch (error) {
-  fail(
-    `could not run the checks: ${String(error.stderr || error.message)
-      .trim()
-      .slice(-600)}`,
-  )
-  console.log(
-    'Lighthouse needs Bun, Node, network access for bunx, and Chrome or Chromium: in a Rqeim copy run sh scripts/setup-copy.sh (set CHROME_PATH if Chrome is elsewhere).',
-  )
+  fail(`could not run the checks: ${error.message}`)
 }
 server?.close()
 finish(problems, unreplaced)

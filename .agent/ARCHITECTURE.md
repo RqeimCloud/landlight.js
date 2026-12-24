@@ -22,7 +22,7 @@
 ├── scripts/assets.mjs      # media/ → icons and responsive webp images
 ├── scripts/site-plugin.mjs # Generates canonical, Open Graph, JSON-LD, robots.txt, sitemap.xml
 ├── scripts/agent-files.mjs # llms.txt, a Markdown copy of each page, /.well-known/ discovery files
-├── scripts/verify.mjs      # One pre-publish check: file checks + Lighthouse
+├── scripts/verify.mjs      # One pre-publish check: file checks; on a live address, HTTP + isitagentready.com
 ├── prompts/                # Step-by-step instructions for building a page
 ├── vite.config.js          # Bundler config (MPA, Tailwind, includes, view transitions)
 ├── Dockerfile              # How Rqeim Cloud builds and serves the site (see DEPLOYMENT.md)
@@ -56,4 +56,4 @@
 
 ## Deviations
 
-- انحراف: لا تحسين بلا قياس — تضمين CSS (سقف 50KB) وعتبة Lighthouse (90 توجيهًا لا شرطًا، 99/100 هدفًا) وأرقام النصائح (JavaScript 10KB و120KB، وHTML 14KB) بلا رقم قبل/بعد لأن التشغيل المحلي لا يُجرى إلا بطلب صريح — يزيله أول `bun run verify` وتثبيت الأرقام المقاسة.
+- انحراف: لا تحسين بلا قياس — تضمين CSS (سقف 50KB) وأرقام النصائح (JavaScript 10KB و120KB، وHTML 14KB) بلا رقم قبل/بعد — يزيله قياس موقع حي في PageSpeed Insights وتثبيت الأرقام.

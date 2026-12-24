@@ -24,7 +24,7 @@ const VIEWS = resolve('src/views')
 const PAGES = resolve('src/pages')
 const LOCALES = resolve('src/locales')
 
-// verify.mjs builds against its local server: Lighthouse fails a canonical on another domain.
+// verify.mjs builds against its local server: it fetches every canonical address.
 export const origin = (process.env.SITE_URL || site.url).replace(/\/$/, '')
 
 // The first locale lives at the root, every other one under /<locale>/.

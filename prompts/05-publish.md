@@ -24,17 +24,13 @@
 bun run verify -- https://الدومين-النهائي
 ```
 
-يفحص `robots.txt` و`sitemap.xml` و`llms.txt` وملفات PWA، وأن `sw.js` لا يُخزَّن، وأن الصفحة المفقودة ترد 404 حقيقية، وأن كل canonical يشير لنفسه، ثم Lighthouse لكل صفحة. ما يجده يُصلح في نشر لاحق.
+يفحص `robots.txt` و`sitemap.xml` و`llms.txt` وملفات PWA، وأن `sw.js` لا يُخزَّن، وأن الصفحة المفقودة ترد 404 حقيقية، وأن كل canonical يشير لنفسه، ثم يسأل [isitagentready.com](https://isitagentready.com) عن جاهزية الموقع للوكلاء. ما يجده يُصلح في نشر لاحق.
 
 ## الجاهزية للوكلاء
 
-بعد أول نشر على الدومين النهائي افحصه (الفحص يرسل عنوان الموقع إلى خدمة Cloudflare العامة):
+الأمر نفسه يرسل عنوان الموقع إلى خدمة Cloudflare العامة، ويطبع المستوى وما فشل في أسطر `advice: agents:`. راجعها في [`03-seo-and-agents.md`](03-seo-and-agents.md). هذه نصيحة لا شرط: إن تعذّر الوصول إلى الخدمة فتجاوزها. يحتاج عنوانًا عامًا، فلا يعمل على معاينة خاصة.
 
-```bash
-curl -s -X POST https://isitagentready.com/api/scan -H 'content-type: application/json' -d '{"url":"https://الدومين-النهائي"}'
-```
-
-يجب أن تنجح `robotsTxt` و`sitemap` و`linkHeaders` و`markdownNegotiation` و`robotsTxtAiRules` و`contentSignals` و`agentSkills` و`webMcp` و`ard`. ما فشل منها راجعه في [`03-seo-and-agents.md`](03-seo-and-agents.md). أما `dnsAid` فسجل DNS عند صاحب الدومين، و`apiCatalog` و`mcpServerCard` لمن لديه API أو MCP فقط.
+لا يعدّ الأمر `dnsAid` لأنه سجل DNS عند صاحب الدومين، ولا `apiCatalog` و`mcpServerCard` لأنهما لمن لديه API أو MCP.
 
 ## محركات البحث
 
@@ -53,8 +49,7 @@ curl -s -X POST https://isitagentready.com/api/scan -H 'content-type: applicatio
 الفحص: (VERIFY PASSED، أو ما بقي منه، أو «لم يُشغَّل بطلبك للاستعجال»)
 استثناءات بطلبك: (كل استثناء وأثره، أو «لا شيء»)
 
-الصفحة | الجهاز | أداء | وصول | ممارسات | SEO | LCP | CLS | TBT
-...
+الجاهزية للوكلاء: (المستوى من سطر agents، أو «لم تُفحص»)
 
 راجعته يدويًا: الجوال 375px، أزرار التواصل
 ما يحتاج منك: (مراجعة النص القانوني، قيمة TXT لإثبات الملكية، أي نقص)
