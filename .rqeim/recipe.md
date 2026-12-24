@@ -20,6 +20,9 @@ project started from a ready application with its own shape.
 - **One element's size, colour or spacing:** its classes in the view or component.
 - **The look of the whole site:** the tokens (`@theme` or `:root`) and the shared classes, both in
   `src/app.css`. Never the same fix repeated page by page.
+- **What AI agents are told about the site:** `src/skills/website-guide/SKILL.md`; the rules are in
+  `prompts/03-seo-and-agents.md`. Whether AI may search, quote or train on it: `contentSignal` in
+  `site.config.json`, the owner's decision.
 - **Name, address, email, phone or social links:** `site.config.json`, then search the old value in
   `src/`: locale texts and views may repeat it.
 

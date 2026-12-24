@@ -1,5 +1,6 @@
 {
   "url": "https://example.com",
+  "contentSignal": "search=yes, ai-input=yes, ai-train=yes",
   "email": "hello@example.com",
   "phone": "+966 5X XXX XXXX",
   "sameAs": [],

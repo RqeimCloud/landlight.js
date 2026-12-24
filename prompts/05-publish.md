@@ -26,6 +26,16 @@ bun run verify -- https://الدومين-النهائي
 
 يفحص `robots.txt` و`sitemap.xml` و`llms.txt` وملفات PWA، وأن `sw.js` لا يُخزَّن، وأن الصفحة المفقودة ترد 404 حقيقية، وأن كل canonical يشير لنفسه، ثم Lighthouse لكل صفحة. ما يجده يُصلح في نشر لاحق.
 
+## الجاهزية للوكلاء
+
+بعد أول نشر على الدومين النهائي افحصه (الفحص يرسل عنوان الموقع إلى خدمة Cloudflare العامة):
+
+```bash
+curl -s -X POST https://isitagentready.com/api/scan -H 'content-type: application/json' -d '{"url":"https://الدومين-النهائي"}'
+```
+
+يجب أن تنجح `robotsTxt` و`sitemap` و`linkHeaders` و`markdownNegotiation` و`robotsTxtAiRules` و`contentSignals` و`agentSkills` و`webMcp` و`ard`. ما فشل منها راجعه في [`03-seo-and-agents.md`](03-seo-and-agents.md). أما `dnsAid` فسجل DNS عند صاحب الدومين، و`apiCatalog` و`mcpServerCard` لمن لديه API أو MCP فقط.
+
 ## محركات البحث
 
 - شغّل `bun run indexnow` بعد كل نشر فيه تغيير محتوى، ليصل التحديث إلى محركات IndexNow (ومنها Bing الذي تعتمد عليه بعض مساعدات الذكاء الاصطناعي).

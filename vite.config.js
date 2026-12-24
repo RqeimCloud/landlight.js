@@ -1,12 +1,7 @@
 import { defineConfig } from 'vite-plus'
 import tailwindcss from '@tailwindcss/vite'
-import {
-  inlineStyles,
-  renderPages,
-  seo,
-  includes,
-  writeAgentFiles,
-} from './scripts/site-plugin.mjs'
+import { inlineStyles, renderPages, seo, includes } from './scripts/site-plugin.mjs'
+import { writeAgentFiles } from './scripts/agent-files.mjs'
 import { readdirSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, relative, dirname } from 'node:path'
 

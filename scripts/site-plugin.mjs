@@ -18,14 +18,14 @@ export const NOT_INDEXED = '404.html'
 export const RTL = ['ar', 'fa', 'he', 'ur']
 export const indexNowKey = createHash('sha256').update(site.url).digest('hex').slice(0, 32)
 
-const [defaultLocale] = locales
+export const [defaultLocale] = locales
 const DIST = resolve('dist')
 const VIEWS = resolve('src/views')
 const PAGES = resolve('src/pages')
 const LOCALES = resolve('src/locales')
 
 // verify.mjs builds against its local server: Lighthouse fails a canonical on another domain.
-const origin = (process.env.SITE_URL || site.url).replace(/\/$/, '')
+export const origin = (process.env.SITE_URL || site.url).replace(/\/$/, '')
 
 // The first locale lives at the root, every other one under /<locale>/.
 export const localeOf = (page) =>
@@ -121,7 +121,7 @@ const fill = (html, locale) => {
 }
 
 // Titles reach this file HTML-escaped; JSON and plain text want the words themselves.
-const plain = (text) =>
+export const plain = (text) =>
   text
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, '<')
@@ -254,8 +254,14 @@ const headFor = (page, html, pages) => {
   <script type="application/ld+json">${structuredData(url, route, locale, plain(title), plain(description))}</script>`
 }
 
-const robots = () =>
-  `${['User-agent: *\nAllow: /', ...AI_CRAWLERS.map((bot) => `User-agent: ${bot}\nAllow: /`), `Sitemap: ${origin}/sitemap.xml`].join('\n\n')}\n\n# AI-readable site summary: ${origin}/llms.txt\n`
+// Content-Signal (contentsignals.org) is the owner's word on search, AI answers and AI training.
+// A crawler reads only the group that names it, so every group carries it.
+const robots = () => {
+  const groups = ['*', ...AI_CRAWLERS].map(
+    (bot) => `User-agent: ${bot}\nContent-Signal: ${site.contentSignal}\nAllow: /`,
+  )
+  return `${[...groups, `Sitemap: ${origin}/sitemap.xml`].join('\n\n')}\n\n# AI-readable site summary: ${origin}/llms.txt\n`
+}
 
 const sitemap = (pages) => {
   const urls = pages
@@ -322,17 +328,6 @@ self.addEventListener('fetch', event => {
 })
 `
 
-const pageText = (html) =>
-  html
-    .slice(html.indexOf('<main'), html.indexOf('</main>'))
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<h([1-3])\b[^>]*>/gi, (_, level) => `\n${'#'.repeat(Number(level) + 1)} `)
-    .replace(/<[^>]+>/g, '\n')
-    .split('\n')
-    .map((line) => plain(line.trim()))
-    .filter(Boolean)
-    .join('\n')
-
 // As Astro does: a small stylesheet goes inside the page, so nothing blocks the first paint.
 const INLINE_CSS_LIMIT = 50 * 1024
 export const inlineStyles = () => {
@@ -350,33 +345,6 @@ export const inlineStyles = () => {
     writeFileSync(join(DIST, page), html)
   }
   for (const file of inlined) rmSync(file)
-}
-
-// What agents read, written once the pages exist so it cannot disagree with them.
-export const writeAgentFiles = () => {
-  const pages = readdirSync(DIST, { recursive: true })
-    .filter((f) => f.endsWith('.html') && !f.endsWith(NOT_INDEXED))
-    .sort()
-  const { name, description } = site.locales[defaultLocale]
-  const read = (page) => readFileSync(join(DIST, page), 'utf-8')
-  const contact = [site.email, site.phone].filter(Boolean).join(', ')
-  const summary = `# ${name}\n\n> ${description}${contact ? ` Contact: ${contact}.` : ''}\n\n`
-  const entries = (locale) =>
-    pages
-      .filter((page) => localeOf(page) === locale)
-      .map((page) => {
-        const html = read(page)
-        return `- [${plain(html.match(/<title>([^<]*)/)[1])}](${origin}${routeOf(page)}): ${plain(html.match(/name="description"\s+content="([^"]*)/)[1])}`
-      })
-  const lists = locales
-    .map((locale) => `## Pages (${locale})\n${entries(locale).join('\n')}`)
-    .join('\n\n')
-  writeFileSync(
-    join(DIST, 'llms.txt'),
-    `${summary}${lists}\n\n## More\n- [All page text](${origin}/llms-full.txt): every page as plain text.\n`,
-  )
-  const sections = pages.map((page) => `## ${origin}${routeOf(page)}\n\n${pageText(read(page))}`)
-  writeFileSync(join(DIST, 'llms-full.txt'), `${summary}${sections.join('\n\n')}\n`)
 }
 
 export const seo = (pages) => ({

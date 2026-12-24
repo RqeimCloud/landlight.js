@@ -11,10 +11,11 @@
 | `src/views/**.html`: كل صفحة مرة واحدة، بتصميمها وبـ`{{t:مفتاح}}` مكان كل نص | صفحة HTML حقيقية لكل لغة في `src/pages/`، فلا تعدّلها |
 | `src/locales/<لغة>.json`: نصوص كل صفحة بتلك اللغة | canonical وhreflang وOpen Graph وTwitter |
 | `src/components/`: الهيدر والفوتر وأي جزء مكرر، نسخة واحدة لكل اللغات | JSON-LD الأساسي: المنشأة والموقع والصفحة والمسار |
-| `src/app.css`: نظام التصميم في `@theme` | `robots.txt` و`sitemap.xml` |
-| `src/islands/*.js`: التفاعل الذي لا تكفيه المنصة | `llms.txt` و`llms-full.txt` |
+| `src/app.css`: نظام التصميم في `@theme` | `robots.txt` و`sitemap.xml` وترويسة `Link` |
+| `src/islands/*.js`: التفاعل الذي لا تكفيه المنصة | `llms.txt` و`llms-full.txt` ونسخة Markdown من كل صفحة |
 | `src/public/fonts/` و`media/` | المانيفست و`sw.js` وكل مقاسات الأيقونات (بأمر `bun run assets`) |
-| `site.config.json`: حقائق النشاط | ضغط CSS وتضمينه داخل الصفحة وبصمات الملفات |
+| `src/skills/<اسم>/SKILL.md`: ما يحتاج الوكيل معرفته ليخدم زائر هذا الموقع | فهرس المهارات و`ai-catalog.json` في `/.well-known/` |
+| `site.config.json`: حقائق النشاط، و`contentSignal` | ضغط CSS وتضمينه داخل الصفحة وبصمات الملفات |
 
 لا تعدّل `scripts/` ولا `vite.config.js` ولا `nginx.conf` ولا `src/app.js`. هذه الملفات هي ضمانات الأداء.
 

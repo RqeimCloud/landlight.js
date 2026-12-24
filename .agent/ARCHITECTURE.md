@@ -12,6 +12,7 @@
 │   ├── public/             # Served as-is from the site root (icons, og.png, llms.txt, fonts/)
 │   ├── images/             # Generated from media/ by bun run assets
 │   ├── islands/            # JavaScript that runs only where a page asks for it
+│   ├── skills/             # <name>/SKILL.md: what an agent serving a visitor should know
 │   ├── components/         # Header, footer and other partials, one copy for every language
 │   ├── views/              # Each page written once, with {{t:key}} for its words
 │   ├── locales/            # <locale>.json: the words of every page in that language
@@ -20,6 +21,7 @@
 ├── media/                  # Original logo and photos
 ├── scripts/assets.mjs      # media/ → icons and responsive webp images
 ├── scripts/site-plugin.mjs # Generates canonical, Open Graph, JSON-LD, robots.txt, sitemap.xml
+├── scripts/agent-files.mjs # llms.txt, a Markdown copy of each page, /.well-known/ discovery files
 ├── scripts/verify.mjs      # One pre-publish check: file checks + Lighthouse
 ├── prompts/                # Step-by-step instructions for building a page
 ├── vite.config.js          # Bundler config (MPA, Tailwind, includes, view transitions)

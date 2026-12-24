@@ -78,6 +78,9 @@ bun run verify
 | `almost no text in the HTML` | اكتب المحتوى في HTML نفسه |
 | `image over 250KB` أو مقاس أيقونة | أعد `bun run assets` |
 | `template content not replaced` | صمّم الصفحة واحذف `data-placeholder` |
+| `contentSignal` | اكتب القيم الثلاث في `site.config.json` بالصيغة التي تذكرها الرسالة |
+| `no page loads src/webmcp.js` | أعد سطر `import('./webmcp.js')` إلى `src/app.js` |
+| `Accept: text/markdown` أو `Link header` | أعد `nginx.conf` كما في القالب |
 | `is still` | أكمل `site.config.json` |
 
 ## اكتمال هذه الخطوة

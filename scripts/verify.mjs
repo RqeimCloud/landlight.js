@@ -54,6 +54,7 @@ const MIME = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.xml': 'text/xml',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -328,6 +329,9 @@ function checkFiles(pages, fail) {
     'sitemap.xml',
     'llms.txt',
     'llms-full.txt',
+    'index.html.md',
+    '.well-known/ai-catalog.json',
+    '.well-known/agent-skills/index.json',
     'site.webmanifest',
     'sw.js',
     `${indexNowKey}.txt`,
@@ -356,6 +360,17 @@ function checkFiles(pages, fail) {
     .sort()
   if (routes.join() !== locs.join())
     fail(`sitemap.xml does not list exactly the public pages: ${locs.join(', ')}`)
+
+  if (
+    !/^Content-Signal: search=(yes|no), ai-input=(yes|no), ai-train=(yes|no)$/m.test(
+      readFileSync(join(DIST, 'robots.txt'), 'utf-8'),
+    )
+  )
+    fail(
+      'site.config.json: "contentSignal" must read "search=yes, ai-input=yes, ai-train=yes", each yes or no',
+    )
+  if (!assets.some((f) => readFileSync(join(DIST, f), 'utf-8').includes('registerTool')))
+    fail('no page loads src/webmcp.js: src/app.js must import it')
 
   const llms = readFileSync(join(DIST, 'llms.txt'), 'utf-8')
   if (Buffer.byteLength(llms) > 10 * 1024) fail('llms.txt is over 10KB')
@@ -422,6 +437,17 @@ async function checkHttp(base, fail) {
     !/no-cache|max-age=0/.test((await fetch(`${base}/sw.js`)).headers.get('cache-control') ?? '')
   )
     fail('sw.js must be revalidated on every request, or updates will not reach visitors')
+  // Only nginx answers these; the local server of this check does not.
+  if (base !== LOCAL) {
+    const page = await fetch(`${base}/`)
+    if (!page.headers.get('link')?.includes('rel="ai-catalog"'))
+      fail('the home page sends no Link header to the AI catalog')
+    const copy = await fetch(`${base}/`, { headers: { accept: 'text/markdown' } })
+    if (!copy.headers.get('content-type')?.startsWith('text/markdown'))
+      fail('the home page does not answer Accept: text/markdown with Markdown')
+    if (!/\baccept\b(?!-)/i.test(copy.headers.get('vary') ?? ''))
+      fail('the Markdown home page does not send Vary: Accept')
+  }
   const missing = await fetch(`${base}/this-page-does-not-exist`)
   if (missing.status !== 404) fail(`a missing page answers ${missing.status}, it must be 404`)
   else if (!/<h1/i.test(await missing.text())) fail('a missing page does not show the 404 page')
