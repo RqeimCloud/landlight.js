@@ -20,6 +20,5 @@
       "description": "The Website template: a neutral static-page skeleton, designed per request, in one language or more."
     }
   },
-  "business": null,
-  "exceptions": {}
+  "business": null
 }

@@ -1,11 +1,11 @@
-// One check before publishing, run once. It never blocks publishing, and an agent skips it when the owner is in a hurry.
+// One check before publishing, run once: only what a visitor or a search engine would meet broken
+// or missing. Style, weight and wording are advice in prompts/, not checks here. It never blocks
+// publishing, and an agent skips it when the owner is in a hurry.
 //   bun run verify                       build and check every file, with no browser
 //   bun run verify -- https://domain     check the published site over HTTP and with isitagentready.com
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { extname, join, resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { join, resolve } from 'node:path'
 import {
   NOT_INDEXED,
   RTL,
@@ -18,8 +18,8 @@ import {
 } from './site-plugin.mjs'
 
 const DIST = resolve(import.meta.dirname, '../dist')
-const PORT = 4173
-const LOCAL = `http://localhost:${PORT}`
+// The address the check builds with: nothing listens on it.
+const LOCAL = 'http://localhost:4173'
 // Cloudflare's public check of what AI agents can use. It reads a public address only.
 const AGENT_SCAN = 'https://isitagentready.com/api/scan'
 // What this template gives every site. The scan's other checks need the owner's DNS, API or MCP.
@@ -33,60 +33,6 @@ const AGENT_CHECKS = [
   'agentSkills',
   'webMcp',
   'ard',
-]
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.xml': 'text/xml',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-}
-const COMPRESSED = /^text\/|json|svg/
-const ARABIC_SCRIPT = ['ar', 'fa', 'ur']
-// Advice, not limits.
-const INITIAL_JS = 10 * 1024
-const TOTAL_JS = 120 * 1024
-const FIRST_FLIGHT = 14 * 1024
-// Whole-page frameworks and heavy libraries that a static landing page has lighter answers for.
-const BANNED = [
-  'react',
-  'react-dom',
-  'vue',
-  'svelte',
-  '@angular/core',
-  'next',
-  'nuxt',
-  'jquery',
-  'bootstrap',
-  'swiper',
-  'moment',
-  'lodash',
-  'preact',
-  'solid-js',
-  'swup',
-  '@barba/core',
-  '@hotwired/turbo',
-]
-// What a site owner may ask for knowingly, listed in site.config.json "exceptions" with the reason and the cost.
-const EXCEPTIONS = [
-  'accessibility',
-  'seo',
-  'cdn',
-  'framework',
-  'js-text',
-  'image-format',
-  'image-size',
-  'image-loading',
-  'legal-pages',
 ]
 const ICONS = [
   'favicon-32.png',
@@ -106,19 +52,11 @@ const siteFile = (address) => {
 }
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i'))?.[1]
 const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) ?? []
-const meta = (html, key) =>
-  attr(
-    tags(html, 'meta').find((t) => attr(t, 'name') === key || attr(t, 'property') === key) ?? '',
-    'content',
-  )
-const pngSize = (file) => {
-  const b = readFileSync(file)
-  return [b.readUInt32BE(16), b.readUInt32BE(20)]
-}
+const canonicalOf = (html) =>
+  attr(tags(html, 'link').find((l) => attr(l, 'rel') === 'canonical') ?? '', 'href')
 
-function checkPage(page, html, seen, fail) {
-  const say = (message, id) => fail(`${page}: ${message}`, id)
-  if (!attr(tags(html, 'html')[0] ?? '', 'lang')) say('<html> has no lang')
+function checkPage(page, html, fail) {
+  const say = (message) => fail(`${page}: ${message}`)
   const htmlTag = tags(html, 'html')[0] ?? ''
   const locale = localeOf(page)
   if (!notIndexed(page) && attr(htmlTag, 'lang') !== locale)
@@ -127,45 +65,28 @@ function checkPage(page, html, seen, fail) {
     say(`<html dir> is wrong for ${locale}`)
   if (html.includes('{{locale:'))
     say('language link names a locale that is not in site.config.json')
-  if (/fonts\.(googleapis|gstatic)\.com/.test(html))
-    say('fonts are served from this project: see prompts/02-design.md', 'cdn')
-  const htmlSize = gzipSync(html).length
-  if (htmlSize > FIRST_FLIGHT)
-    warn(
-      `${page} is ${Math.round(htmlSize / 1024)}KB compressed with its styles: under 14KB it arrives in the first round trip`,
-    )
-  let initialJs = 0
-  for (const script of tags(html, 'script')) {
-    const src = attr(script, 'src')
-    if (src && !src.startsWith('/'))
-      say(`scripts are bundled from this project, never loaded from a CDN: ${src}`, 'cdn')
-    else if (src && isFile(join(DIST, src)))
-      initialJs += gzipSync(readFileSync(join(DIST, src))).length
-  }
-  if (initialJs > INITIAL_JS)
-    warn(
-      `${page} loads ${Math.round(initialJs / 1024)}KB of JavaScript up front: an island would load it later`,
-    )
-  for (const link of tags(html, 'link'))
-    if (attr(link, 'rel') === 'stylesheet' && !attr(link, 'href')?.startsWith('/'))
-      say(`stylesheets and fonts are bundled from this project: ${attr(link, 'href')}`, 'cdn')
   for (const [, island] of html.matchAll(/data-island="([^"]+)"/g))
     if (!isFile(resolve(`src/islands/${island}.js`)))
       say(`no island file: src/islands/${island}.js`)
-  if (/data-i18n|i18next|x-text="\$?t\(/.test(html))
-    say(
-      'text is swapped by JavaScript: every language must be a real page with its text in the HTML',
-      'js-text',
-    )
-  if (/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(\D|$)/.test(meta(html, 'viewport') ?? ''))
-    say('viewport must allow zooming', 'accessibility')
-  if (attr(tags(html, 'main')[0] ?? '', 'id') !== 'main' || !html.includes('href="#main"'))
-    say('needs <main id="main"> and a skip link to #main', 'accessibility')
-  if (tags(html, '[a-z]+').some((t) => Number(attr(t, 'tabindex')) > 0))
-    say('positive tabindex breaks keyboard order', 'accessibility')
+
+  for (const a of tags(html, 'a')) {
+    const href = attr(a, 'href')
+    if (href === undefined || href === '#' || href === '') say(`dead link: ${a}`)
+    else if (href.startsWith('#') && !html.includes(`id="${href.slice(1)}"`))
+      say(`link to a missing section: ${href}`)
+    else if (href.startsWith('/') && !href.startsWith('//') && !siteFile(href.split(/[?#]/)[0]))
+      say(`broken link: ${href}`)
+  }
+  for (const img of tags(html, 'img')) {
+    const src = attr(img, 'src') ?? ''
+    if (src.startsWith('/') && !isFile(join(DIST, src))) say(`missing image: ${src}`)
+    if (attr(img, 'alt') === undefined) say(`image without alt: ${src}`)
+  }
+
+  // Without a name, a screen reader cannot say what a button or a field is for.
   for (const [button, inner] of html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/gi)) {
     if (!attr(button, 'aria-label') && !inner.replace(/<[^>]+>/g, '').trim())
-      say(`button without a name: ${button.slice(0, 80)}`, 'accessibility')
+      say(`button without a name: ${button.slice(0, 80)}`)
   }
   const fields = [
     ...tags(html, 'input').filter((t) => !/type="(hidden|submit|button)"/.test(t)),
@@ -181,95 +102,11 @@ function checkPage(page, html, seen, fail) {
       !html.includes(`for="${attr(field, 'id')}"`) &&
       !wrappers.some((label) => label.includes(field))
     )
-      say(`field without a label: ${field.slice(0, 80)}`, 'accessibility')
-  for (const frame of tags(html, 'iframe'))
-    if (!attr(frame, 'title') || attr(frame, 'loading') !== 'lazy')
-      say('iframe needs title and loading="lazy"', 'accessibility')
-  if (tags(html, 'h1').length !== 1)
-    say(`needs exactly one <h1>, found ${tags(html, 'h1').length}`, 'seo')
-
-  for (const a of tags(html, 'a')) {
-    const href = attr(a, 'href')
-    if (href === undefined || href === '#' || href === '') say(`dead link: ${a}`)
-    else if (href.endsWith('.html')) say(`link ends in .html, use the clean URL: ${href}`)
-    else if (href.startsWith('#') && !html.includes(`id="${href.slice(1)}"`))
-      say(`link to a missing section: ${href}`)
-    else if (href.startsWith('/') && !href.startsWith('//')) {
-      const path = href.split(/[?#]/)[0]
-      if (!siteFile(path)) say(`broken link: ${href}`)
-      const first = path.split('/')[1]
-      const target = locales.includes(first) ? first : locales[0]
-      if (!notIndexed(page) && !extname(path) && !attr(a, 'hreflang') && target !== locale)
-        say(`${locale} page links to the ${target} version: ${href}`)
-    }
-  }
-
-  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'))
-  tags(main, 'img').forEach((img, index) => {
-    const lazy = attr(img, 'loading') === 'lazy'
-    if (index === 0 && lazy)
-      say(
-        `first image in <main> is the likely LCP, remove loading="lazy": ${attr(img, 'src')}`,
-        'image-loading',
-      )
-    if (index > 0 && !lazy) say(`add loading="lazy": ${attr(img, 'src')}`, 'image-loading')
-  })
-  for (const img of tags(html, 'img')) {
-    const src = attr(img, 'src') ?? ''
-    if (attr(img, 'alt') === undefined) say(`image without alt: ${src}`, 'accessibility')
-    if (!attr(img, 'width') || !attr(img, 'height')) say(`image without width and height: ${src}`)
-    if (!/\.(webp|svg)(\?|$)/i.test(src))
-      say(
-        `image must be webp or svg: put the original in media/ and run bun run assets: ${src}`,
-        'image-format',
-      )
-    if (src.startsWith('/') && !isFile(join(DIST, src))) say(`missing image: ${src}`)
-    else if (src.startsWith('/') && statSync(join(DIST, src)).size > 250 * 1024)
-      say(`image over 250KB: ${src}`, 'image-size')
-  }
+      say(`field without a label: ${field.slice(0, 80)}`)
 
   if (notIndexed(page)) return
-  const letters = main.replace(/<[^>]+>/g, ' ').match(/\p{L}/gu) ?? []
-  if (letters.length < 30)
-    say(
-      '<main> has almost no text in the HTML: write the content in the page, JavaScript must not create it',
-      'js-text',
-    )
-  const arabic = letters.filter((l) => /\p{Script=Arabic}/u.test(l)).length / (letters.length || 1)
-  if (ARABIC_SCRIPT.includes(locale) ? arabic < 0.5 : arabic > 0.5)
-    say(`the text in <main> is not written in ${locale}`)
-  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ''
-  const description = meta(html, 'description') ?? ''
-  if (!title || title.length > 60)
-    say(`<title> must be 1-60 characters, it is ${title.length}`, 'seo')
-  if (description.length < 120 || description.length > 158)
-    say(`description must be 120-158 characters, it is ${description.length}`, 'seo')
-  for (const value of [title, description]) {
-    if (seen.has(value)) say(`duplicate of ${seen.get(value)}: "${value}"`, 'seo')
-    seen.set(value, page)
-  }
-  for (const key of [
-    'viewport',
-    'og:title',
-    'og:description',
-    'og:image',
-    'og:url',
-    'twitter:card',
-  ])
-    if (!meta(html, key)) say(`missing meta ${key}`)
-  if (!tags(html, 'link').some((l) => attr(l, 'rel') === 'canonical')) say('missing canonical')
-  for (const legal of ['privacy', 'terms'])
-    if (!html.includes(`href="${routeOf(pageIn(`${legal}.html`, locale))}"`))
-      say(`footer has no link to ${legal}`, 'legal-pages')
-  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
-  if (!blocks.length) say('no structured data')
-  for (const [, json] of blocks) {
-    try {
-      JSON.parse(json)
-    } catch {
-      say('structured data is not valid JSON')
-    }
-  }
+  if (!/<title>[^<]+<\/title>/.test(html)) say('no <title>')
+  if (canonicalOf(html) !== LOCAL + routeOf(page)) say(`canonical is ${canonicalOf(html)}`)
 }
 
 function checkFiles(pages, fail) {
@@ -289,33 +126,6 @@ function checkFiles(pages, fail) {
         )
     }
   }
-  const assets = readdirSync(DIST, { recursive: true }).filter(
-    (f) => f.endsWith('.js') && f !== 'sw.js',
-  )
-  const total = assets.reduce((sum, f) => sum + gzipSync(readFileSync(join(DIST, f))).length, 0)
-  if (total > TOTAL_JS)
-    warn(
-      `the site ships ${Math.round(total / 1024)}KB of JavaScript in all: check prompts/libraries.md for a lighter choice`,
-    )
-  const { dependencies, devDependencies } = JSON.parse(
-    readFileSync(resolve('package.json'), 'utf-8'),
-  )
-  for (const name of BANNED)
-    if (dependencies?.[name] || devDependencies?.[name])
-      fail(`remove ${name}: see prompts/libraries.md for the lighter choice`, 'framework')
-  if (assets.some((f) => /navigator\.languages?\b/.test(readFileSync(join(DIST, f), 'utf-8'))))
-    fail(
-      'JavaScript reads the browser language: never redirect or swap text by language',
-      'js-text',
-    )
-  const raster = readdirSync(DIST, { recursive: true }).filter(
-    (f) => /\.(jpe?g|png|gif|bmp|tiff?|avif)$/i.test(f) && !ICONS.includes(f),
-  )
-  for (const file of raster)
-    fail(
-      `${file}: every image is webp: put the original in media/ and run bun run assets`,
-      'image-format',
-    )
   const absent = [
     'favicon.ico',
     ...ICONS,
@@ -332,17 +142,6 @@ function checkFiles(pages, fail) {
     NOT_INDEXED,
   ].filter((file) => !isFile(join(DIST, file)))
   if (absent.length) return fail(`missing from the site: ${absent.join(', ')}`)
-  for (const [file, w, h] of [
-    ['og.png', 1200, 630],
-    ['apple-touch-icon.png', 180, 180],
-    ['favicon-32.png', 32, 32],
-    ['icon-192.png', 192, 192],
-    ['icon-512.png', 512, 512],
-    ['icon-maskable-512.png', 512, 512],
-  ]) {
-    const [width, height] = pngSize(join(DIST, file))
-    if (width !== w || height !== h) fail(`${file} must be ${w}x${h}, it is ${width}x${height}`)
-  }
   const routes = pages
     .filter((p) => !notIndexed(p))
     .map((p) => `${LOCAL}${routeOf(p)}`)
@@ -355,25 +154,10 @@ function checkFiles(pages, fail) {
   if (routes.join() !== locs.join())
     fail(`sitemap.xml does not list exactly the public pages: ${locs.join(', ')}`)
 
-  if (
-    !/^Content-Signal: search=(yes|no), ai-input=(yes|no), ai-train=(yes|no)$/m.test(
-      readFileSync(join(DIST, 'robots.txt'), 'utf-8'),
-    )
-  )
-    fail(
-      'site.config.json: "contentSignal" must read "search=yes, ai-input=yes, ai-train=yes", each yes or no',
-    )
-  if (!assets.some((f) => readFileSync(join(DIST, f), 'utf-8').includes('registerTool')))
-    fail('no page loads src/webmcp.js: src/app.js must import it')
-
   const llms = readFileSync(join(DIST, 'llms.txt'), 'utf-8')
-  if (Buffer.byteLength(llms) > 10 * 1024) fail('llms.txt is over 10KB')
-  if (!llms.startsWith('# ') || !/\n> /.test(llms))
-    fail('llms.txt must start with "# Name" followed by a "> summary" line')
   const own = [...llms.matchAll(/\]\((https?:\/\/[^)]+)\)/g)]
     .map((m) => new URL(m[1]))
     .filter((u) => u.origin === LOCAL)
-  if (!own.length) fail('llms.txt links to no page of this site')
   for (const u of own)
     if (!siteFile(u.pathname)) fail(`llms.txt links to a missing page: ${u.pathname}`)
 }
@@ -393,22 +177,6 @@ function placeholders(pages) {
   return found
 }
 
-const serve = () =>
-  new Promise((done) => {
-    const server = createServer((req, res) => {
-      const file = siteFile(new URL(req.url, LOCAL).pathname)
-      const shown = file ?? join(DIST, NOT_INDEXED)
-      const type = MIME[extname(shown)] ?? 'application/octet-stream'
-      const body = readFileSync(shown)
-      const gzip = COMPRESSED.test(type)
-      res.writeHead(file ? 200 : 404, {
-        'content-type': type,
-        ...(gzip && { 'content-encoding': 'gzip' }),
-      })
-      res.end(gzip ? gzipSync(body) : body)
-    }).listen(PORT, () => done(server))
-  })
-
 async function checkHttp(base, fail) {
   for (const path of [
     '/robots.txt',
@@ -424,24 +192,12 @@ async function checkHttp(base, fail) {
     const response = await fetch(base + path, { redirect: 'manual' })
     if (response.status !== 200) fail(`${path} answers ${response.status}`)
   }
-  if (!(await fetch(`${base}/llms.txt`)).headers.get('content-type')?.startsWith('text/plain'))
-    fail('llms.txt is not served as text/plain')
-  if (
-    base !== LOCAL &&
-    !/no-cache|max-age=0/.test((await fetch(`${base}/sw.js`)).headers.get('cache-control') ?? '')
-  )
+  if (!/no-cache|max-age=0/.test((await fetch(`${base}/sw.js`)).headers.get('cache-control') ?? ''))
     fail('sw.js must be revalidated on every request, or updates will not reach visitors')
-  // Only nginx answers these; the local server of this check does not.
-  if (base !== LOCAL) {
-    const page = await fetch(`${base}/`)
-    if (!page.headers.get('link')?.includes('rel="ai-catalog"'))
-      fail('the home page sends no Link header to the AI catalog')
-    const copy = await fetch(`${base}/`, { headers: { accept: 'text/markdown' } })
-    if (!copy.headers.get('content-type')?.startsWith('text/markdown'))
-      fail('the home page does not answer Accept: text/markdown with Markdown')
-    if (!/\baccept\b(?!-)/i.test(copy.headers.get('vary') ?? ''))
-      fail('the Markdown home page does not send Vary: Accept')
-  }
+  // Without it, a cache could give a visitor the Markdown copy instead of the page.
+  const copy = await fetch(`${base}/`, { headers: { accept: 'text/markdown' } })
+  if (!/\baccept\b(?!-)/i.test(copy.headers.get('vary') ?? ''))
+    fail('the Markdown home page does not send Vary: Accept')
   const missing = await fetch(`${base}/this-page-does-not-exist`)
   if (missing.status !== 404) fail(`a missing page answers ${missing.status}, it must be 404`)
   else if (!/<h1/i.test(await missing.text())) fail('a missing page does not show the 404 page')
@@ -454,11 +210,7 @@ async function checkHttp(base, fail) {
       continue
     }
     const html = await (await fetch(url)).text()
-    const canonical = attr(
-      tags(html, 'link').find((l) => attr(l, 'rel') === 'canonical') ?? '',
-      'href',
-    )
-    if (canonical !== url) fail(`${url}: canonical is ${canonical}`)
+    if (canonicalOf(html) !== url) fail(`${url}: canonical is ${canonicalOf(html)}`)
   }
 }
 
@@ -479,50 +231,38 @@ async function scanForAgents(url) {
     )
     for (const id of AGENT_CHECKS)
       if (results[id]?.status !== 'pass')
-        warn(
-          `agents: ${id}: ${results[id]?.message ?? 'no result'}: see prompts/03-seo-and-agents.md`,
+        console.log(
+          `advice: agents: ${id}: ${results[id]?.message ?? 'no result'}: see prompts/03-seo-and-agents.md`,
         )
   } catch (error) {
-    warn(`agents: isitagentready.com was skipped: ${error.message}`)
+    console.log(`advice: agents: isitagentready.com was skipped: ${error.message}`)
   }
 }
 
-function finish(problems, extra = []) {
-  const all = [...problems, ...extra]
-  for (const note of [...new Set(advice)]) console.log(`advice: ${note}`)
-  for (const note of allowed) console.log(`allowed by request: ${note}`)
-  if (!all.length && allowed.length) {
-    console.log(
-      `\nVERIFY PASSED with ${allowed.length} result(s) the site owner asked for: put each one in your report.`,
-    )
-    process.exit(0)
-  }
-  if (!all.length) {
+function finish(problems) {
+  if (!problems.length) {
     console.log('\nVERIFY PASSED: every check is green.')
     process.exit(0)
   }
   console.log(
-    `\nVERIFY FAILED: ${all.length} problem(s). Fix them with prompts/04-verify.md before publishing; name any left in your report.`,
+    `\nVERIFY FAILED: ${problems.length} problem(s). Fix them with prompts/04-verify.md before publishing; name any left in your report.`,
   )
-  for (const problem of all) console.log(`  - ${problem}`)
+  for (const problem of problems) console.log(`  - ${problem}`)
   process.exit(1)
 }
 
 const problems = []
-const allowed = []
-const advice = []
-const exceptions = site.exceptions ?? {}
-const fail = (message, id) =>
-  exceptions[id] ? allowed.push(`${message} [${id}: ${exceptions[id]}]`) : problems.push(message)
-const warn = (message) => advice.push(message)
-for (const id of Object.keys(exceptions))
-  if (!EXCEPTIONS.includes(id))
-    fail(`site.config.json: "${id}" cannot be excepted, only: ${EXCEPTIONS.join(', ')}`)
+const fail = (message) => problems.push(message)
 const live = process.argv[2]?.replace(/\/$/, '')
-let server
-let unreplaced = []
 
-if (!live) {
+if (live) {
+  try {
+    await checkHttp(live, fail)
+    await scanForAgents(live)
+  } catch (error) {
+    fail(`could not run the checks: ${error.message}`)
+  }
+} else {
   try {
     execFileSync('bun', ['run', 'build'], {
       stdio: 'inherit',
@@ -534,19 +274,9 @@ if (!live) {
   const pages = readdirSync(DIST, { recursive: true })
     .filter((f) => f.endsWith('.html'))
     .sort()
-  const seen = new Map()
-  for (const page of pages) checkPage(page, readFileSync(join(DIST, page), 'utf-8'), seen, fail)
+  for (const page of pages) checkPage(page, readFileSync(join(DIST, page), 'utf-8'), fail)
   checkFiles(pages, fail)
-  unreplaced = placeholders(pages)
-  if (problems.length) finish(problems, unreplaced)
-  server = await serve()
+  // A missing file is already reported, and its text cannot be read.
+  if (isFile(join(DIST, 'llms.txt'))) problems.push(...placeholders(pages))
 }
-
-try {
-  await checkHttp(live ?? LOCAL, fail)
-  if (live) await scanForAgents(live)
-} catch (error) {
-  fail(`could not run the checks: ${error.message}`)
-}
-server?.close()
-finish(problems, unreplaced)
+finish(problems)

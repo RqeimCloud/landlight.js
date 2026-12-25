@@ -30,7 +30,7 @@ Both images are pinned by digest. Keep them pinned: change the version and its d
 
 ## Images and files
 
-Everything ships from the repository. Put originals in `media/`, run `bun run assets`, and use what it writes to `src/images/` and `src/public/`. Do not link images, fonts or scripts from another host: `bun run verify` fails on it unless the owner asked for the `cdn` exception.
+Everything ships from the repository. Put originals in `media/`, run `bun run assets`, and use what it writes to `src/images/` and `src/public/`. Do not link images, fonts or scripts from another host unless the owner asked for it.
 
 ## Environment variables
 

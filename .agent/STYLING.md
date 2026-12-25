@@ -31,7 +31,7 @@ If the design needs a second theme (light and dark), build it as one `light-dark
 
 ## Fonts
 
-Self-hosted from `src/public/fonts/` (a CDN font fails `bun run verify`): IBM Plex Sans Arabic 400/600, Arabic and Latin ranges in four files. No display or mono face ships.
+Self-hosted from `src/public/fonts/`, never a CDN: IBM Plex Sans Arabic 400/600, Arabic and Latin ranges in four files. No display or mono face ships.
 
 - Unicode-ranges keep the Arabic and Latin runs of one family in separate files: copy both when you add a weight.
 - A display face taken from a design uses `font-display: optional`: the headline is the largest paint, so it is never swapped after the fact.

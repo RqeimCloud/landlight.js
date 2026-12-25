@@ -6,7 +6,7 @@
 
 إن كان Context7 متاحًا لك، فاقرأ منه توثيق المكتبة بإصدارها الحالي قبل أن تستعملها، خاصة Tailwind v4 وAlpine وVite، لأن ما تتذكره قد يكون لإصدار قديم.
 
-البوابة تنصح عند تجاوز 10KB مضغوطة من JavaScript الأولي في الصفحة أو 120KB للموقع كله، ولا توقف النشر. قبل إضافة مكتبة اسأل: هل تعطي المنصة نفسها ما تحتاجه؟
+حاول ألا يتجاوز JavaScript الأولي في الصفحة 10KB مضغوطة، ولا الموقع كله 120KB. قبل إضافة مكتبة اسأل: هل تعطي المنصة نفسها ما تحتاجه؟
 
 ## 1. ما تعطيه المنصة مجانًا
 
@@ -75,7 +75,7 @@ Three.js وWebGL: جزيرة بعد الشاشة الأولى، ومعها صو�
 
 | تريد | استخدم | لا تستخدم |
 |---|---|---|
-| سلايدر متقدم | `embla-carousel` 8.6.0 | Swiper (البوابة ترفضه) |
+| سلايدر متقدم | `embla-carousel` 8.6.0 | Swiper |
 | تكبير الصور | `medium-zoom` 1.1.2 | مكتبات Lightbox الثقيلة |
 | أيقونات | `lucide-static` 1.70.0: انسخ SVG داخل HTML | خط أيقونات، أو Font Awesome كامل |
 | Alpine: عند الظهور | `@alpinejs/intersect` 3.17.5 | |
@@ -95,6 +95,6 @@ Three.js وWebGL: جزيرة بعد الشاشة الأولى، ومعها صو�
 | isitagentready.com | بعد النشر، داخل `bun run verify -- https://الدومين`: جاهزية الموقع للوكلاء |
 | PageSpeed Insights | اختياري بعد النشر: السرعة وإمكانية الوصول، وبيانات الزوار الحقيقيين حين يكثرون. يفتح في المتصفح: https://pagespeed.web.dev |
 
-## ما ترفضه البوابة
+## ما لا تستخدمه
 
-`react` و`react-dom` و`preact` و`vue` و`svelte` و`solid-js` و`@angular/core` و`next` و`nuxt` و`jquery` و`bootstrap` و`swiper` و`moment` و`lodash` و`swup` و`@barba/core` و`@hotwired/turbo`، وأي سكربت أو خط من CDN. للتواريخ استخدم `Intl`، وللقوائم وظائف JavaScript الأصلية. إن طلب صاحب الموقع إحداها صراحةً فهي ممكنة باستثناء `framework` أو `cdn` بعد أن يعرف أثرها.
+`react` و`react-dom` و`preact` و`vue` و`svelte` و`solid-js` و`@angular/core` و`next` و`nuxt` و`jquery` و`bootstrap` و`swiper` و`moment` و`lodash` و`swup` و`@barba/core` و`@hotwired/turbo`، وأي سكربت أو خط من CDN. للتواريخ استخدم `Intl`، وللقوائم وظائف JavaScript الأصلية. إن طلب صاحب الموقع إحداها صراحةً فهي ممكنة بعد أن يعرف أثرها.

@@ -24,7 +24,7 @@ const VIEWS = resolve('src/views')
 const PAGES = resolve('src/pages')
 const LOCALES = resolve('src/locales')
 
-// verify.mjs builds against its local server: it fetches every canonical address.
+// verify.mjs builds with a local address, so it can tell this site's links from others.
 export const origin = (process.env.SITE_URL || site.url).replace(/\/$/, '')
 
 // The first locale lives at the root, every other one under /<locale>/.
