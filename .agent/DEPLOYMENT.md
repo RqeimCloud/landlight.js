@@ -14,7 +14,9 @@ Rqeim Cloud runs the repository's own files: a `compose.yaml` if there is one, o
 
 | Stage | What it does |
 |---|---|
-| `build` | `oven/bun` image: `bun install --frozen-lockfile`, then `bun run build`. Output in `dist/`. |
+| `deps` | `oven/bun` image: the packages the build uses, without the glibc and lint binaries. |
+| `dev` | `deps` plus every binary left out of it (the copy's shell is glibc), running the dev server. A copy in «dev» mode runs it. |
+| `build` | `deps` plus the code: `bun run build`. Output in `dist/`. |
 | serve | `nginx` image with one worker, `nginx.conf`, and `dist/`. Nothing else. |
 
 Both images are pinned by digest. Keep them pinned: change the version and its digest together.
